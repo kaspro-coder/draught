@@ -21,6 +21,7 @@ enum GamePhase:
 case class State(
     board: Vector[Vector[Option[Piece]]], // Plateau (pièces ou vide)
     currentPlayer: UserId,                // Joueur actuel
+    possibleMoves: Vector[Position],      // Coups possibles pour la pièce sélectionnée
     capturedPieces: Map[UserId, Int],     // Pièces capturées par chaque joueur
     phase: GamePhase                      // Phase actuelle du jeu
 )
