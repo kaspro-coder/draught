@@ -96,50 +96,32 @@ class Logic extends StateMachine[Event, State, View]:
     val size = board.length
     val currentPlayer = state.currentPlayer
 
-
-
-
   // Vérifie si une position est valide (dans les limites du plateau)
   def isWithinBounds(pos: Position): Boolean =
     pos.row >= 0 && pos.row < size && pos.col >= 0 && pos.col < size
-
-
-
 
   // Vérifie si une case est vide
   def isEmpty(pos: Position): Boolean =
     isWithinBounds(pos) && board(pos.row)(pos.col).isEmpty
 
-
-
-
   // Vérifie si une case contient une pièce ennemie
   def isEnemyPiece(pos: Position, owner: UserId): Boolean =
     isWithinBounds(pos) && board(pos.row)(pos.col).exists(_.owner != owner)
-
-
-
 
   // Génère tous les mouvements possibles pour un pion classique
   def manMoves(piece: Piece, from: Position): Vector[Position] = {
     val directions = Vector((-1, -1), (-1, 1)) ++ // Diagonales vers l'avant
       (if (piece.pieceType == PieceType.King) Vector((1, -1), (1, 1)) else Vector()) // Ajout des diagonales vers l'arrière pour les dames
 
-
-
-
     directions.flatMap { case (dr, dc) =>
       val target = Position(from.row + dr, from.col + dc)
       val jump = Position(from.row + 2 * dr, from.col + 2 * dc)
-
-
-
 
       if (isEnemyPiece(target, piece.owner) && isEmpty(jump)) Vector(jump) // Capture possible
       else if (isEmpty(target) && !hasMoved) Vector(target) // Mouvement simple (si pas déjà bougé)
       else Vector.empty
     }
-  }// Calcule les mouvements possibles pour une dame
+  }
   def kingMoves(piece: Piece, from: Position): Vector[Position] = {
     val directions = Vector((-1, -1), (-1, 1), (1, -1), (1, 1))
 
@@ -156,6 +138,82 @@ class Logic extends StateMachine[Event, State, View]:
     }
   }
   }
+    
+  private def applyMove(state: State, from: Position, to: Position): Try[State] = Try {
+  val board = state.board
+  val piece = board(from.row)(from.col).getOrElse(
+    throw new IllegalArgumentException("No piece at the source position.")
+  )
+
+  if (!isValidMove(state, from, to)) {
+    throw new IllegalArgumentException("Invalid move.")
+  }
+
+  // Met à jour le plateau en supprimant la pièce de la position initiale
+  val clearedBoard = board.updated(from.row, board(from.row).updated(from.col, None))
+
+  // Vérifie les captures
+  val capturedPositions = capturedPiecesPositions(from, to)
+  val boardAfterCapture = capturedPositions.foldLeft(clearedBoard) { (updatedBoard, pos) =>
+    updatedBoard.updated(pos.row, updatedBoard(pos.row).updated(pos.col, None))
+  }
+
+  val capturesCount = capturedPositions.size
+  val updatedCapturedPieces = state.capturedPieces.updated(
+    state.currentPlayer,
+    state.capturedPieces(state.currentPlayer) + capturesCount
+  )
+
+
+
+
+  // Vérifie la promotion
+  val promotedPiece =
+    if (piece.pieceType == PieceType.Man && (to.row == 0 || to.row == board.size - 1)) {
+      piece.copy(pieceType = PieceType.King)
+    } else {
+      piece
+    }
+
+  // Ajoute la pièce déplacée à la nouvelle position
+  val updatedBoard = boardAfterCapture.updated(to.row, boardAfterCapture(to.row).updated(to.col, Some(promotedPiece)))
+
+  // Vérifie si la pièce a capturé
+  val hasCaptured = capturesCount > 0
+
+
+
+
+  // Calcul des mouvements possibles pour le prochain tour avec la même pièce
+  val newPossibleMoves =
+    if (hasCaptured) calculatePossibleMoves(
+      state.copy(board = updatedBoard),
+      to,
+      hasMoved = true
+    ) else Vector.empty
+
+  // Si la pièce peut rejouer, la phase reste MoveSelection
+  if (newPossibleMoves.nonEmpty) {
+    state.copy(
+      board = updatedBoard,
+      currentPlayer = state.currentPlayer,
+      capturedPieces = updatedCapturedPieces,
+      possibleMoves = newPossibleMoves,
+      phase = GamePhase.MoveSelection // Le joueur continue à jouer
+    )
+  } else {
+    // Sinon, on passe au joueur suivant
+    val nextPlayer = state.capturedPieces.keys.find(_ != state.currentPlayer).getOrElse(state.currentPlayer)
+    state.copy(
+      board = updatedBoard,
+      currentPlayer = nextPlayer,
+      capturedPieces = updatedCapturedPieces,
+      possibleMoves = Vector.empty,
+      phase = GamePhase.PieceSelection // Le joueur suivant doit sélectionner une pièce
+    )
+  }
+}
+
 
 
 
