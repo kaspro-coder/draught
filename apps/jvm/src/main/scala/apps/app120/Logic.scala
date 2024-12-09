@@ -2,37 +2,86 @@ package apps.app120
 
 import cs214.webapp.*
 import cs214.webapp.server.StateMachine
-import scala.util.Try
+import scala.util.{Try, Success, Failure}
 
 class Logic extends StateMachine[Event, State, View]:
 
-  val appInfo: AppInfo = AppInfo(
+  override val appInfo: AppInfo = AppInfo(
     id = "app120",
-    name = "DameScala",
-    description = "Un jeu de dames multijoueur stratégique.",
+    name = "Checkers Game",
+    description = "A classic checkers game with promotion to kings.",
     year = 2024
   )
 
-  override val wire = app120.Wire
+  override val wire: AppWire[Event, View] = Wire
 
-  /** Initialise l'état de l'application. */
+  // Initialisation de l'état du jeu
   override def init(clients: Seq[UserId]): State =
-    val initialBoard = generateInitialBoard(clients)
-    State(
-      board = initialBoard,
-      currentPlayer = clients.head, // Le premier joueur commence
-      capturedPieces = clients.map(_ -> 0).toMap,
-      phase = GamePhase.Ongoing
-    )
-  
-    // Génère le plateau initial avec les pièces correctement positionnées
-  private def generateInitialBoard(clients: Seq[UserId]): Vector[Vector[Option[Piece]]] =
-    val player1 = clients.head // Premier joueur
-    val player2 = clients(1)   // Deuxième joueur 
-    Vector.tabulate(8, 8) { (row, col) =>
-      if ((row < 3 || row > 4) && (row + col) % 2 == 1) 
-        Some(Piece(PieceType.Man, if (row < 3) player1 else player2))
+    val board = Vector.tabulate(8, 8) { (row, col) =>
+      if (row < 3 && (row + col) % 2 == 1) Some(Piece(PieceType.Man, clients.head))
+      else if (row > 4 && (row + col) % 2 == 1) Some(Piece(PieceType.Man, clients.last))
       else None
     }
+    State(
+      board = board,
+      currentPlayer = clients.head,
+      capturedPieces = clients.map(_ -> 0).toMap,
+      possibleMoves = Vector.empty,
+      phase = GamePhase.PieceSelection
+    )
 
+  // Transition (gestion des événements)
+  override def transition(state: State)(
+      userId: UserId,
+      event: Event
+  ): Try[Seq[Action[State]]] = Try {
+    if state.phase == GamePhase.Finished(winner) then
+      throw IllegalMoveException(s"Game has already finished, $winner has won !")
 
+    if state.currentPlayer != userId then
+      throw IllegalMoveException("Not your turn.")
+
+    event match
+      case Event.SelectPiece(position) =>
+        state.board.lift(position.row).flatMap(_.lift(position.col)) match
+          case Some(Some(piece)) if piece.owner == userId =>
+            val newPossibleMoves = calculatePossibleMoves(state, position)
+            val newState = state.copy(possibleMoves = newPossibleMoves, phase = GamePhase.MoveSelection)
+            Seq(Action.Render(newState))
+          case _ => throw IllegalMoveException("Invalid piece selection.")
+
+      case Event.MovePiece(from, to) =>
+        if state.phase != GamePhase.PieceSelected then
+          throw IllegalMoveException(s"Please choose a piece.")
+        applyMove(state, from, to).map { newState =>
+          Seq(Action.Render(newState))
+        }.getOrElse {
+          throw IllegalMoveException("Invalid move.")
+        }
+  }
+
+  // Projection : Vue spécifique pour le joueur
+  override def project(state: State)(userId: UserId): View = {
+    // Projection du plateau
+    val boardView = state.board.map(_.map {
+      case Some(piece) =>
+        Some(PieceView(
+          pieceType = piece.pieceType,
+          isYours = piece.owner == userId // Indique si la pièce appartient au joueur
+        ))
+      case None => None
+    })
+    // Détermine le gagnant si le jeu est terminé
+    val winner = state.phase match {
+      case GamePhase.Finished(winnerOption) => winnerOption
+      case _ => None
+    }
+    // Création de la vue
+    View(
+      board = boardView,
+      currentPlayer = state.currentPlayer,    // Joueur dont c'est le tour
+      possibleMoves = state.possibleMoves,    // Coups possibles pour la pièce sélectionnée
+      phase = state.phase,                    // Phase actuelle du jeu
+      winner = winner                         // Gagnant si la partie est terminée
+    )
+  }
