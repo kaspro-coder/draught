@@ -85,3 +85,77 @@ class Logic extends StateMachine[Event, State, View]:
       winner = winner                         // Gagnant si la partie est terminée
     )
   }
+
+  // Calculer les mouvements possibles pour une pièce
+  def calculatePossibleMoves(
+    state: State,
+    position: Position,
+    hasMoved: Boolean
+  ): Vector[Position] = {
+    val board = state.board
+    val size = board.length
+    val currentPlayer = state.currentPlayer
+
+
+
+
+  // Vérifie si une position est valide (dans les limites du plateau)
+  def isWithinBounds(pos: Position): Boolean =
+    pos.row >= 0 && pos.row < size && pos.col >= 0 && pos.col < size
+
+
+
+
+  // Vérifie si une case est vide
+  def isEmpty(pos: Position): Boolean =
+    isWithinBounds(pos) && board(pos.row)(pos.col).isEmpty
+
+
+
+
+  // Vérifie si une case contient une pièce ennemie
+  def isEnemyPiece(pos: Position, owner: UserId): Boolean =
+    isWithinBounds(pos) && board(pos.row)(pos.col).exists(_.owner != owner)
+
+
+
+
+  // Génère tous les mouvements possibles pour un pion classique
+  def manMoves(piece: Piece, from: Position): Vector[Position] = {
+    val directions = Vector((-1, -1), (-1, 1)) ++ // Diagonales vers l'avant
+      (if (piece.pieceType == PieceType.King) Vector((1, -1), (1, 1)) else Vector()) // Ajout des diagonales vers l'arrière pour les dames
+
+
+
+
+    directions.flatMap { case (dr, dc) =>
+      val target = Position(from.row + dr, from.col + dc)
+      val jump = Position(from.row + 2 * dr, from.col + 2 * dc)
+
+
+
+
+      if (isEnemyPiece(target, piece.owner) && isEmpty(jump)) Vector(jump) // Capture possible
+      else if (isEmpty(target) && !hasMoved) Vector(target) // Mouvement simple (si pas déjà bougé)
+      else Vector.empty
+    }
+  }// Calcule les mouvements possibles pour une dame
+  def kingMoves(piece: Piece, from: Position): Vector[Position] = {
+    val directions = Vector((-1, -1), (-1, 1), (1, -1), (1, 1))
+
+    directions.flatMap { case (dr, dc) =>
+      LazyList
+        .from(1)
+        .map(i => Position(from.row + i * dr, from.col + i * dc))
+        .takeWhile(isWithinBounds)
+        .span(pos => isEmpty(pos))
+        ._1 ++ // Ajoute les mouvements simples dans une direction
+        LazyList.from(1).map(i => Position(from.row + i * dr, from.col + i * dc))
+          .dropWhile(isEmpty)
+          .take(1) // Capture la première pièce ennemie si possible
+    }
+  }
+  }
+
+
+
