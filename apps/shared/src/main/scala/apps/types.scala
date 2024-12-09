@@ -7,14 +7,14 @@ import cs214.webapp.UserId
 enum Event:
   case SelectPiece(position: Position)       // Sélection d'une pièce
   case MovePiece(from: Position, to: Position) // Déplacement d'une pièce
-  case PromotePiece(position: Position)       // Promotion d'une pièce en dame
 
 // Position sur le plateau
 case class Position(row: Int, col: Int)
 
 // États possibles du jeu
 enum GamePhase:
-  case Ongoing                     // Partie en cours
+  case PieceSelection                   // Séléction de la pièce
+  case MoveSelection                    // Pièce choisie
   case Finished(winner: Option[UserId]) // Partie terminée (gagnant ou nul)
 
 // État complet du jeu
