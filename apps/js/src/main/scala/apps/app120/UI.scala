@@ -33,10 +33,10 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
 
     def renderView(userId: UserId, view: View): Frag =
         frag(
-            renderBoard(view.board, view.possibleMoves)
+            renderBoard(view.board, view.possibleMoves, view.players)
         )
 
-    def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position]): Frag = 
+    def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position], players: Seq[UserId]): Frag = 
         frag(
             table(cls := "draughts-board")(
             board.zipWithIndex.map { (row, rowIndex) =>
@@ -54,7 +54,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                                     sendEvent(Event.SelectPiece(new apps.app120.Position(rowIndex, colIndex)))
                                 }
                                 )(
-                                renderPiece(piece)
+                                renderPiece(piece, players)
                             )
                         case None if isPossibleMove => 
                             span(
@@ -78,8 +78,8 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
             )
         )
 
-    def renderPiece(piece: Piece): String = 
-        if piece.owner == userId then "⚪" else "⚫"
+    def renderPiece(piece: Piece, players: Seq[UserId]): String = 
+        if piece.owner == players.head then "⚪" else "⚫"
 
     override def css: String = super.css +
      """| .draughts-board {

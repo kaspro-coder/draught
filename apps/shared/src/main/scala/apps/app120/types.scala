@@ -23,7 +23,8 @@ case class State(
     currentPlayer: UserId,                // Joueur actuel
     possibleMoves: Vector[Position],      // Coups possibles pour la pièce sélectionnée
     capturedPieces: Map[UserId, Int],     // Pièces capturées par chaque joueur
-    phase: GamePhase                      // Phase actuelle du jeu
+    phase: GamePhase,                      // Phase actuelle du jeu
+    players : Seq[UserId]
 )
 
 // Types de pièce
@@ -41,7 +42,8 @@ case class Piece(
 case class View(
     board: Vector[Vector[Option[Piece]]], // État projeté du plateau
     currentPlayer: UserId,                    // Joueur actuel
-    possibleMoves: Vector[Position]
+    possibleMoves: Vector[Position],
+    players: Seq[UserId]
 )
 
 // Vue d'une pièce

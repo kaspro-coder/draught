@@ -27,7 +27,8 @@ class Logic extends StateMachine[Event, State, View]:
       currentPlayer = clients.head,
       capturedPieces = clients.map(_ -> 0).toMap,
       possibleMoves = Vector.empty,
-      phase = GamePhase.PieceSelection
+      phase = GamePhase.PieceSelection,
+      players = clients.take(2)
     )
 
   // Transition (gestion des événements)
@@ -67,7 +68,7 @@ class Logic extends StateMachine[Event, State, View]:
       case Some(piece) =>
         Some(Piece(
           pieceType = piece.pieceType,
-          owner =  userId // Indique si la pièce appartient au joueur
+          owner =  piece.owner
         ))
       case None => None
     })
@@ -77,10 +78,16 @@ class Logic extends StateMachine[Event, State, View]:
       case _ => None
     }*/ None
     // Création de la vue
+
+    val adjustedBoardView =
+      if (state.currentPlayer == userId) boardView.reverse
+      else boardView
+
     View(
       board = boardView,
       currentPlayer = state.currentPlayer, 
-      possibleMoves = state.possibleMoves 
+      possibleMoves = state.possibleMoves,
+      players = state.players
     )
   }
 
