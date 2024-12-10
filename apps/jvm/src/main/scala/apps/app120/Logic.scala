@@ -111,7 +111,10 @@ class Logic extends StateMachine[Event, State, View]:
 
     // Génère tous les mouvements possibles pour un pion classique
     def manMoves(piece: Piece, from: Position): Vector[Position] = {
-      val directions = Vector((-1, -1), (-1, 1), (1, -1), (1, 1))
+      val directions =
+        if (piece.owner == state.players.head) Vector((1, -1), (1, 1)) 
+        else if (piece.owner == state.players.last) Vector((-1, -1), (-1, 1)) 
+        else Vector.empty 
 
       directions.flatMap { case (dr, dc) =>
         val target = Position(from.row + dr, from.col + dc)
