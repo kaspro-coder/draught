@@ -37,46 +37,90 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         )
 
     def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position], players: Seq[UserId], currPlayer: UserId): Frag = 
-        frag(
-            table(cls := "draughts-board")(
-            board.zipWithIndex.map { (row, rowIndex) =>
-                tr(
-                row.zipWithIndex.map { (cell, colIndex) =>
-                    val isPossibleMove = possibleMoves.contains(Position(rowIndex, colIndex))
-                    td(cls := s"cell row-$rowIndex col-$colIndex")(
-                    cell match
-                        case Some(piece) =>
-                            span(
-                                cls := s"piece ${piece.owner}",
-                                data.interactive := "interactive",
-                                onclick := { () =>
-                                    selectedPiecePosition = Some(Position(rowIndex, colIndex))
-                                    sendEvent(Event.SelectPiece(new apps.app120.Position(rowIndex, colIndex)))
-                                }
-                                )(
-                                renderPiece(piece, players)
-                            )
-                        case None if isPossibleMove && currPlayer == userId => 
-                            span(
-                                cls := "possible-move",
-                                data.interactive := "interactive",
-                                onclick := { () =>
-                                    selectedPiecePosition match
-                                        case Some(from) =>
-                                            sendEvent(Event.MovePiece(from, Position(rowIndex, colIndex)))
-                                            selectedPiecePosition = None
-                                        case _ =>
-                                            throw new IllegalStateException("No piece selected for move.")
-                                }
-                            )("•")
-                        case None =>
-                            span(cls := "empty-cell")(" ")
+        if(userId == players(1))
+            frag(
+                table(cls := "draughts-board")(
+                board.zipWithIndex.map { (row, rowIndex) =>
+                    tr(
+                    row.zipWithIndex.map { (cell, colIndex) =>
+                        val isPossibleMove = possibleMoves.contains(Position(rowIndex, colIndex))
+                        td(cls := s"cell row-$rowIndex col-$colIndex")(
+                        cell match
+                            case Some(piece) =>
+                                span(
+                                    cls := s"piece ${piece.owner}",
+                                    data.interactive := "interactive",
+                                    onclick := { () =>
+                                        selectedPiecePosition = Some(Position(rowIndex, colIndex))
+                                        sendEvent(Event.SelectPiece(new apps.app120.Position(rowIndex, colIndex)))
+                                    }
+                                    )(
+                                    renderPiece(piece, players)
+                                )
+                            case None if isPossibleMove && currPlayer == userId => 
+                                span(
+                                    cls := "possible-move",
+                                    data.interactive := "interactive",
+                                    onclick := { () =>
+                                        selectedPiecePosition match
+                                            case Some(from) =>
+                                                sendEvent(Event.MovePiece(from, Position(rowIndex, colIndex)))
+                                                selectedPiecePosition = None
+                                            case _ =>
+                                                throw new IllegalStateException("No piece selected for move.")
+                                    }
+                                )("•")
+                            case None =>
+                                span(cls := "empty-cell")(" ")
+                        )
+                    }
                     )
                 }
                 )
-            }
             )
-        )
+        else
+            frag(
+                table(cls := "draughts-board")(
+                board.reverse.zipWithIndex.map { (row, reversedRowIndex) =>
+                    val rowIndex = board.length - 1 - reversedRowIndex
+                    tr(
+                    row.reverse.zipWithIndex.map { (cell, reversedColIndex) =>
+                        val colIndex = row.length - 1 - reversedColIndex
+                        val isPossibleMove = possibleMoves.contains(Position(rowIndex, colIndex))
+                        td(cls := s"cell row-$rowIndex col-$colIndex")(
+                        cell match
+                            case Some(piece) =>
+                                span(
+                                    cls := s"piece ${piece.owner}",
+                                    data.interactive := "interactive",
+                                    onclick := { () =>
+                                        selectedPiecePosition = Some(Position(rowIndex, colIndex))
+                                        sendEvent(Event.SelectPiece(new apps.app120.Position(rowIndex, colIndex)))
+                                    }
+                                    )(
+                                    renderPiece(piece, players)
+                                )
+                            case None if isPossibleMove && currPlayer == userId => 
+                                span(
+                                    cls := "possible-move",
+                                    data.interactive := "interactive",
+                                    onclick := { () =>
+                                        selectedPiecePosition match
+                                            case Some(from) =>
+                                                sendEvent(Event.MovePiece(from, Position(rowIndex, colIndex)))
+                                                selectedPiecePosition = None
+                                            case _ =>
+                                                throw new IllegalStateException("No piece selected for move.")
+                                    }
+                                )("•")
+                            case None =>
+                                span(cls := "empty-cell")(" ")
+                        )
+                    }
+                    )
+                }
+                )
+            )
 
     def renderPiece(piece: Piece, players: Seq[UserId]): String = 
         if piece.owner == players.head then "⚪" else "⚫"
