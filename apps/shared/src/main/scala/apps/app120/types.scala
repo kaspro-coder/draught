@@ -15,7 +15,7 @@ case class Position(row: Int, col: Int)
 enum GamePhase:
   case PieceSelection                   // Séléction de la pièce
   case MoveSelection                    // Pièce choisie
-  case Finished(winner: Option[UserId]) // Partie terminée (gagnant ou nul)
+  case Finished // Partie terminée (gagnant ou nul)
 
 // État complet du jeu
 case class State(
@@ -39,11 +39,9 @@ case class Piece(
 
 // Vue personnalisée pour les joueurs
 case class View(
-    board: Vector[Vector[Option[PieceView]]], // État projeté du plateau
+    board: Vector[Vector[Option[Piece]]], // État projeté du plateau
     currentPlayer: UserId,                    // Joueur actuel
-    possibleMoves: Vector[Position],          // Coups possibles pour la pièce sélectionnée
-    phase: GamePhase,                         // Phase actuelle
-    winner: Option[UserId]                    // Gagnant si la partie est terminée
+    possibleMoves: Vector[Position]
 )
 
 // Vue d'une pièce
