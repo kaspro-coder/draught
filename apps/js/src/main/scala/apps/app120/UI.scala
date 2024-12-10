@@ -33,10 +33,10 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
 
     def renderView(userId: UserId, view: View): Frag =
         frag(
-            renderBoard(view.board, view.possibleMoves, view.players)
+            renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer)
         )
 
-    def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position], players: Seq[UserId]): Frag = 
+    def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position], players: Seq[UserId], currPlayer: UserId): Frag = 
         frag(
             table(cls := "draughts-board")(
             board.zipWithIndex.map { (row, rowIndex) =>
@@ -56,7 +56,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                                 )(
                                 renderPiece(piece, players)
                             )
-                        case None if isPossibleMove => 
+                        case None if isPossibleMove && currPlayer == userId => 
                             span(
                                 cls := "possible-move",
                                 data.interactive := "interactive",
