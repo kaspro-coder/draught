@@ -46,7 +46,7 @@ class Logic extends StateMachine[Event, State, View]:
       case Event.SelectPiece(position) =>
         state.board.lift(position.row).flatMap(_.lift(position.col)) match
           case Some(Some(piece)) if piece.owner == userId =>
-            val newPossibleMoves = calculatePossibleMoves(state, position, false)
+            val newPossibleMoves = getPossibleMoves(state, position, false)
             val newState = state.copy(possibleMoves = newPossibleMoves, phase = GamePhase.MoveSelection)
             Seq(Action.Render(newState))
           case _ => throw IllegalMoveException("Invalid piece selection.")
@@ -90,6 +90,29 @@ class Logic extends StateMachine[Event, State, View]:
       players = state.players
     )
   }
+
+
+  def getPossibleMoves(state: State, position: Position, hasMoved: Boolean): Vector[Position] = {
+    val board = state.board
+
+    // Étape 1 : Calculer tous les mouvements possibles
+    val possibleMoves = calculatePossibleMoves(state, position, hasMoved)
+
+    // Étape 2 : Filtrer les captures (priorité aux captures)
+    val captures = possibleMoves.filter { target =>
+      val from = position
+      val dr = (target.row - from.row).sign
+      val dc = (target.col - from.col).sign
+      val intermediate = Position(from.row + dr, from.col + dc)
+
+      // Vérifie si une capture existe
+      board(intermediate.row)(intermediate.col).exists(_.owner != state.currentPlayer)
+    }
+
+    // Étape 3 : Retourner les captures si elles existent, sinon tous les mouvements
+    if (captures.nonEmpty) captures else possibleMoves
+  }
+
 
   // Calculer les mouvements possibles pour une pièce
   def calculatePossibleMoves(state: State, position: Position, hasMoved: Boolean): Vector[Position] = 
