@@ -123,7 +123,10 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
             )
 
     def renderPiece(piece: Piece, players: Seq[UserId]): String = 
-        if piece.owner == players.head then "⚪" else "⚫"
+        if piece.pieceType == PieceType.Man then
+            if piece.owner == players.head then "⚪" else "⚫"
+        else
+            if piece.owner == players.head then "♕" else "♛"
 
     override def css: String = super.css +
      """| .draughts-board {
