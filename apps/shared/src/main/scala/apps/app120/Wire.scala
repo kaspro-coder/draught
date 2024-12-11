@@ -45,13 +45,16 @@ object Wire extends AppWire[Event, View]:
     private val userIdFormat = StringWire
     private val movesFormat = VectorWire(positionFormat)
     private val playersFormat = SeqWire(userIdFormat)
+    private val capturedPiecesFormat = MapWire(userIdFormat, IntWire) 
+
 
     override def encode(view: View): Value =
       Obj(
         "board" -> boardFormat.encode(view.board),
         "currentPlayer" -> userIdFormat.encode(view.currentPlayer),
         "possibleMoves" -> movesFormat.encode(view.possibleMoves),
-        "players" -> playersFormat.encode(view.players)
+        "players" -> playersFormat.encode(view.players),
+        "capturedPieces" -> capturedPiecesFormat.encode(view.capturedPieces)
       )
 
 
@@ -61,7 +64,8 @@ object Wire extends AppWire[Event, View]:
         currentPlayer <- userIdFormat.decode(json("currentPlayer"))
         possibleMoves <- movesFormat.decode(json("possibleMoves"))
         players <- playersFormat.decode(json("players"))
-      yield View(board, currentPlayer, possibleMoves, players)
+        capturedPieces <- capturedPiecesFormat.decode(json("capturedPieces"))
+      yield View(board, currentPlayer, possibleMoves, players,capturedPieces)
 
 
   // Format pour les positions

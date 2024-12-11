@@ -43,7 +43,9 @@ case class View(
     board: Vector[Vector[Option[Piece]]], // État projeté du plateau
     currentPlayer: UserId,                    // Joueur actuel
     possibleMoves: Vector[Position],
-    players: Seq[UserId]
+    players: Seq[UserId],
+    capturedPieces: Map[UserId, Int] 
+
 )
 
 // Vue d'une pièce

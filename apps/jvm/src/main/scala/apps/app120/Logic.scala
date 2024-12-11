@@ -87,7 +87,8 @@ class Logic extends StateMachine[Event, State, View]:
       board = boardView,
       currentPlayer = state.currentPlayer, 
       possibleMoves = state.possibleMoves,
-      players = state.players
+      players = state.players,
+      capturedPieces = state.capturedPieces
     )
   }
   def hasAnyCapture(state: State): Boolean = {

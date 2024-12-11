@@ -32,37 +32,58 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         )
 
     def renderView(userId: UserId, view: View): Frag =
-        if (userId == view.players.head) {
-            // Player 1 joue en bas
-            frag(
-                div(cls := "players-info")(
-                    div(cls := s"player-info ${if (view.players.last == view.currentPlayer) "current-player" else ""}")(
-                        b("Player 2: "), view.players.last
-                    )
+        frag(
+            div(cls := "game-container")(
+                div(cls := "eaten-pieces-left")(
+                    renderEatenPieces(view.capturedPieces, view.players) // Display captured pieces on the left
                 ),
-                renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
-                div(cls := "players-info")(
-                    div(cls := s"player-info ${if (view.players.head == view.currentPlayer) "current-player" else ""}")(
-                        b("Player 1: "), view.players.head
+                div(cls := "game-content")(
+                    // Opponent's name at the top
+                    div(cls := "players-info top")(
+                        div(cls := s"player-info ${if (view.players.find(_ != userId).contains(view.currentPlayer)) "current-player" else ""}")(
+                            b("Opponent: "), view.players.find(_ != userId).getOrElse("Unknown")
+                        )
+                    ),
+                    renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
+                    // Player's own name at the bottom
+                    div(cls := "players-info bottom")(
+                        div(cls := s"player-info ${if (view.currentPlayer == userId) "current-player" else ""}")(
+                            b("You: "), userId
+                        )
                     )
+                )
+            )
+        )
+
+
+
+
+    def renderEatenPieces(capturedPieces: Map[UserId, Int], players: Seq[UserId]): Frag =
+        val difference = capturedPieces(players.last) - capturedPieces(players.head)
+
+        if (userId == players.head) {
+            // Player 1: Black pieces at the bottom, white pieces at the top
+            div(cls := "eaten-pieces-info")(
+                div(cls := "eaten-piece top")(
+                    span(s"⚪ ${difference}")
+                ),
+                div(cls := "eaten-piece bottom")(
+                    span(s"⚫ ${-difference}")
                 )
             )
         } else {
-            // Player 2 joue en bas
-            frag(
-                div(cls := "players-info")(
-                    div(cls := s"player-info ${if (view.players.head == view.currentPlayer) "current-player" else ""}")(
-                        b("Player 1: "), view.players.head
-                    )
+            // Player 2: White pieces at the bottom, black pieces at the top
+            div(cls := "eaten-pieces-info")(
+                div(cls := "eaten-piece top")(
+                    span(s"⚫ ${-difference}")
                 ),
-                renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
-                div(cls := "players-info")(
-                    div(cls := s"player-info ${if (view.players.last == view.currentPlayer) "current-player" else ""}")(
-                        b("Player 2: "), view.players.last
-                    )
+                div(cls := "eaten-piece bottom")(
+                    span(s"⚪ ${difference}")
                 )
             )
         }
+
+
 
 
     
@@ -176,12 +197,44 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |.player-info.current-player {
         |   color: green;
         |}
+        |.game-container {
+        |    display: flex;
+        |    flex-direction: row;
+        |    justify-content: flex-start;
+        |    align-items: center;
+        |    gap: 20px; /* Space between eaten pieces and board */
+        |}
+        |
+        |.eaten-pieces-left {
+        |    display: flex;
+        |    flex-direction: column;
+        |    justify-content: space-between;
+        |    align-items: center;
+        |    width: 50px;
+        |}
+        |
+        |.eaten-piece {
+        |    font-size: 1.5rem;
+        |    font-weight: bold;
+        |    margin: 10px 0;
+        |    text-align: center;
+        |}
+        |
+        |.eaten-piece.top {
+        |    align-self: flex-start;
+        |}
+        |
+        |.eaten-piece.bottom {
+        |    align-self: flex-end;
+        |}
+        |
         |.draughts-board {
         |   border-collapse: collapse;
         |   margin: auto;
         |   width: 100%;
         |   max-width: 500px;
         |   aspect-ratio: 1; 
+        |   table-layout: fixed;
         | }
         | .draughts-board td {
         |   width: calc(100% / 8); 
@@ -192,6 +245,8 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |   font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
         |   border: 1px solid #444; 
         |   box-sizing: border-box;
+        |   padding: 0;
+        |   margin: 0;
         | }
         | .draughts-board tr:nth-child(even) td:nth-child(odd),
         | .draughts-board tr:nth-child(odd) td:nth-child(even) {
@@ -217,5 +272,6 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         | }
         | .draughts-board .possible-move {
         |   cursor: pointer;
+        |   color: green; 
         | }
         """.stripMargin
