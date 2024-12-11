@@ -90,28 +90,54 @@ class Logic extends StateMachine[Event, State, View]:
       players = state.players
     )
   }
+  def hasAnyCapture(state: State): Boolean = {
+    val board = state.board
+    val currentPlayer = state.currentPlayer
+
+    board.zipWithIndex.exists { case (row, rowIndex) =>
+      row.zipWithIndex.exists { case (cell, colIndex) =>
+        cell.exists { piece =>
+          piece.owner == currentPlayer &&
+          calculatePossibleMoves(state, Position(rowIndex, colIndex), hasMoved = false).exists { target =>
+            val dr = (target.row - rowIndex).sign
+            val dc = (target.col - colIndex).sign
+            val intermediate = Position(rowIndex + dr, colIndex + dc)
+            board(intermediate.row)(intermediate.col).exists(_.owner != currentPlayer)
+          }
+        }
+      }
+    }
+  }
+
 
 
   def getPossibleMoves(state: State, position: Position, hasMoved: Boolean): Vector[Position] = {
     val board = state.board
+    val currentPlayer = state.currentPlayer
 
-    // Étape 1 : Calculer tous les mouvements possibles
+    // Vérifiez si des captures sont possibles pour toutes les pièces
+    val globalCapturesAvailable = hasAnyCapture(state)
+
+    // Obtenez les mouvements possibles pour la pièce à la position donnée
     val possibleMoves = calculatePossibleMoves(state, position, hasMoved)
 
-    // Étape 2 : Filtrer les captures (priorité aux captures)
-    val captures = possibleMoves.filter { target =>
-      val from = position
-      val dr = (target.row - from.row).sign
-      val dc = (target.col - from.col).sign
-      val intermediate = Position(from.row + dr, from.col + dc)
+    if (globalCapturesAvailable) {
+      // Filtrer uniquement les captures pour cette pièce
+      possibleMoves.filter { target =>
+        val from = position
+        val dr = (target.row - from.row).sign
+        val dc = (target.col - from.col).sign
+        val intermediate = Position(from.row + dr, from.col + dc)
 
-      // Vérifie si une capture existe
-      board(intermediate.row)(intermediate.col).exists(_.owner != state.currentPlayer)
+        // Vérifiez si une capture existe
+        board(intermediate.row)(intermediate.col).exists(_.owner != currentPlayer)
+      }
+    } else {
+      // Retourner tous les mouvements possibles (aucune capture globale disponible)
+      possibleMoves
     }
-
-    // Étape 3 : Retourner les captures si elles existent, sinon tous les mouvements
-    if (captures.nonEmpty) captures else possibleMoves
   }
+
 
 
   // Calculer les mouvements possibles pour une pièce
