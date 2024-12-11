@@ -181,15 +181,21 @@ class Logic extends StateMachine[Event, State, View]:
       directions.flatMap { case (dr, dc) =>
         LazyList
           .from(1)
-          .map(i => Position(from.row + i * dr, from.col + i * dc))
-          .takeWhile(isWithinBounds)
-          .span(pos => isEmpty(pos))
-          ._1 ++ // Ajoute les mouvements simples dans une direction
-          LazyList.from(1).map(i => Position(from.row + i * dr, from.col + i * dc))
-            .dropWhile(isEmpty)
-            .take(1) // Capture la première pièce ennemie si possible
+          .map(i => Position(from.row + i * dr, from.col + i * dc)) // Génère les positions en diagonale
+          .takeWhile(isWithinBounds) // Arrête si la position est hors limites
+          .span(pos => isEmpty(pos)) match { // Sépare les positions vides et celles où il y a une pièce
+            case (emptyPositions, remainingPositions) =>
+              val captures = remainingPositions.headOption match {
+                case Some(enemyPos) if isEnemyPiece(enemyPos, piece.owner) =>
+                  val jumpPos = Position(enemyPos.row + dr, enemyPos.col + dc)
+                  if (isEmpty(jumpPos)) Vector(jumpPos) else Vector.empty // Capture possible
+                case _ => Vector.empty // Pas de capture possible
+              }
+              emptyPositions ++ captures // Combine les mouvements simples et les captures
+          }
       }
     }
+
       board(position.row)(position.col) match 
         case Some(piece) =>
           // Vérifie le type de la pièce
@@ -210,22 +216,21 @@ class Logic extends StateMachine[Event, State, View]:
     val piece = board(from.row)(from.col).getOrElse(
       throw new IllegalArgumentException("No piece at the source position.")
     )
+
     def isValidMove(state: State, from: Position, to: Position): Boolean = 
       val piece = state.board(from.row)(from.col)
       piece.exists { p =>
         val possibleMoves = calculatePossibleMoves(state, from, hasMoved = false)
         possibleMoves.contains(to)
       }
+
     def capturedPiecesPositions(from: Position, to: Position): Vector[Position] = 
       val dr = (to.row - from.row).sign
       val dc = (to.col - from.col).sign
       val steps = (to.row - from.row).abs - 1
 
-
       (1 to steps).map(i => Position(from.row + i * dr, from.col + i * dc)).toVector
         .filter(pos => state.board(pos.row)(pos.col).isDefined)
-    
-
 
     if (!isValidMove(state, from, to)) {
       throw new IllegalArgumentException("Invalid move.")
@@ -266,9 +271,15 @@ class Logic extends StateMachine[Event, State, View]:
         state.copy(board = updatedBoard),
         to,
         hasMoved = true
-      ) else Vector.empty
+      ).filter { target =>
+        // Seules les captures sont autorisées si la pièce peut rejouer
+        val dr = (target.row - to.row).sign
+        val dc = (target.col - to.col).sign
+        val intermediate = Position(to.row + dr, to.col + dc)
+        updatedBoard(intermediate.row)(intermediate.col).exists(_.owner != state.currentPlayer)
+      } else Vector.empty
 
-    // Si la pièce peut rejouer, la phase reste MoveSelection
+    // Si la pièce peut encore capturer, la phase reste MoveSelection
     if (newPossibleMoves.nonEmpty) {
       state.copy(
         board = updatedBoard,
@@ -289,6 +300,7 @@ class Logic extends StateMachine[Event, State, View]:
       )
     }
   }
+
 
 
 
