@@ -32,9 +32,41 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         )
 
     def renderView(userId: UserId, view: View): Frag =
-        frag(
-            renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer)
-        )
+        if (userId == view.players.head) {
+            // Player 1 joue en bas
+            frag(
+                div(cls := "players-info")(
+                    div(cls := s"player-info ${if (view.players.last == view.currentPlayer) "current-player" else ""}")(
+                        b("Player 2: "), view.players.last
+                    )
+                ),
+                renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
+                div(cls := "players-info")(
+                    div(cls := s"player-info ${if (view.players.head == view.currentPlayer) "current-player" else ""}")(
+                        b("Player 1: "), view.players.head
+                    )
+                )
+            )
+        } else {
+            // Player 2 joue en bas
+            frag(
+                div(cls := "players-info")(
+                    div(cls := s"player-info ${if (view.players.head == view.currentPlayer) "current-player" else ""}")(
+                        b("Player 1: "), view.players.head
+                    )
+                ),
+                renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
+                div(cls := "players-info")(
+                    div(cls := s"player-info ${if (view.players.last == view.currentPlayer) "current-player" else ""}")(
+                        b("Player 2: "), view.players.last
+                    )
+                )
+            )
+        }
+
+
+    
+
 
     def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position], players: Seq[UserId], currPlayer: UserId): Frag = 
         if(userId == players(1))
@@ -129,7 +161,22 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
             if piece.owner == players.head then "♕" else "♛"
 
     override def css: String = super.css +
-     """| .draughts-board {
+     """|.players-info {
+        |   display: flex;
+        |   justify-content: space-between;
+        |   margin: 10px 0;
+        |   font-size:1.2rem;
+        |   font-weight: bold;
+        |   text-align:center;
+        |}
+        |.player-info{
+        |   flex: 1;
+        |   text-align:center;
+        |}
+        |.player-info.current-player {
+        |   color: green;
+        |}
+        |.draughts-board {
         |   border-collapse: collapse;
         |   margin: auto;
         |   width: 100%;
