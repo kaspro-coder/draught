@@ -44,12 +44,10 @@ class Logic extends StateMachine[Event, State, View]:
 
     event match
       case Event.SelectPiece(position) =>
-        if state.phase == GamePhase.MoveSelection then
-          throw IllegalMoveException("You have already chosen a piece!")
         state.board.lift(position.row).flatMap(_.lift(position.col)) match
           case Some(Some(piece)) if piece.owner == userId =>
             val newPossibleMoves = getPossibleMoves(state, position, false)
-            val newState = if (newPossibleMoves.isEmpty) then state.copy(currentPlayer = state.players.find(_ != state.currentPlayer).getOrElse(state.currentPlayer) ) else  state.copy(possibleMoves = newPossibleMoves, phase = GamePhase.MoveSelection)
+            val newState = state.copy(possibleMoves = newPossibleMoves, phase = GamePhase.MoveSelection)
             Seq(Action.Render(newState))
           case _ => throw IllegalMoveException("Invalid piece selection.")
 
