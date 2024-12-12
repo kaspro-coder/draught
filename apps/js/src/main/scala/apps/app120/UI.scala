@@ -32,28 +32,39 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         )
 
     def renderView(userId: UserId, view: View): Frag =
-        frag(
-            div(cls := "game-container")(
-                div(cls := "eaten-pieces-left")(
-                    renderEatenPieces(view.capturedPieces, view.players) // Display captured pieces on the left
-                ),
-                div(cls := "game-content")(
-                    // Opponent's name at the top
-                    div(cls := "players-info top")(
-                        div(cls := s"player-info ${if (view.players.find(_ != userId).contains(view.currentPlayer)) "current-player" else ""}")(
-                            b("Opponent: "), view.players.find(_ != userId).getOrElse("Unknown")
+    frag(
+        div(cls := "game-container")(
+            div(cls := "eaten-pieces-left")(
+                renderEatenPieces(view.capturedPieces, view.players) // Affiche les pièces capturées
+            ),
+            div(cls := "game-content")(
+                // Informations sur l'adversaire en haut
+                div(cls := "players-info top")(
+                    div(cls := s"player-info ${if (view.players.find(_ != userId).contains(view.currentPlayer)) "current-player" else ""}")(
+                        b("Opponent: "), 
+                        view.players.find(_ != userId).getOrElse("Unknown"),
+                        br(),
+                        span(cls := "timer")(
+                            formatTimer(view.timers.getOrElse(view.players.find(_ != userId).getOrElse("Unknown"), 0L))
                         )
-                    ),
-                    renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
-                    // Player's own name at the bottom
-                    div(cls := "players-info bottom")(
-                        div(cls := s"player-info ${if (view.currentPlayer == userId) "current-player" else ""}")(
-                            b("You: "), userId
+                    )
+                ),
+                renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
+                // Informations sur le joueur en bas
+                div(cls := "players-info bottom")(
+                    div(cls := s"player-info ${if (view.currentPlayer == userId) "current-player" else ""}")(
+                        b("You: "), 
+                        userId,
+                        br(),
+                        span(cls := "timer")(
+                            formatTimer(view.timers.getOrElse(userId, 0L))
                         )
                     )
                 )
             )
         )
+    )
+
 
 
 
@@ -180,22 +191,38 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
             if piece.owner == players.head then "⚪" else "⚫"
         else
             if piece.owner == players.head then "♕" else "♛"
+    
+    def formatTimer(timeInMillis: Long): Frag =
+        val seconds = (timeInMillis / 1000) % 60
+        val minutes = (timeInMillis / 1000) / 60
+        frag(f"$minutes%02d:$seconds%02d")
+    
+    
+
 
     override def css: String = super.css +
-     """|.players-info {
+    """|.players-info {
         |   display: flex;
         |   justify-content: space-between;
         |   margin: 10px 0;
         |   font-size:1.2rem;
         |   font-weight: bold;
         |   text-align:center;
+        |   position: relative;
         |}
-        |.player-info{
+        |.player-info {
         |   flex: 1;
-        |   text-align:center;
+        |   text-align: center;
         |}
         |.player-info.current-player {
         |   color: green;
+        |}
+        |.player-info .timer {
+        |   display: block;
+        |   font-size: 1rem;
+        |   font-weight: normal;
+        |   margin-top: 5px;
+        |   color: #555;
         |}
         |.game-container {
         |    display: flex;
@@ -204,7 +231,6 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |    align-items: center;
         |    gap: 20px; /* Space between eaten pieces and board */
         |}
-        |
         |.eaten-pieces-left {
         |    display: flex;
         |    flex-direction: column;
@@ -212,22 +238,12 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |    align-items: center;
         |    width: 50px;
         |}
-        |
         |.eaten-piece {
         |    font-size: 1.5rem;
         |    font-weight: bold;
         |    margin: 10px 0;
         |    text-align: center;
         |}
-        |
-        |.eaten-piece.top {
-        |    align-self: flex-start;
-        |}
-        |
-        |.eaten-piece.bottom {
-        |    align-self: flex-end;
-        |}
-        |
         |.draughts-board {
         |   border-collapse: collapse;
         |   margin: auto;
@@ -235,8 +251,8 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |   max-width: 500px;
         |   aspect-ratio: 1; 
         |   table-layout: fixed;
-        | }
-        | .draughts-board td {
+        |}
+        |.draughts-board td {
         |   width: calc(100% / 8); 
         |   height: calc(100% / 8); 
         |   text-align: center;
@@ -247,31 +263,30 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |   box-sizing: border-box;
         |   padding: 0;
         |   margin: 0;
-        | }
-        | .draughts-board tr:nth-child(even) td:nth-child(odd),
-        | .draughts-board tr:nth-child(odd) td:nth-child(even) {
+        |}
+        |.draughts-board tr:nth-child(even) td:nth-child(odd),
+        |.draughts-board tr:nth-child(odd) td:nth-child(even) {
         |   background-color: #b58863; /* Case sombre */
-        | }
-        |
-        | .draughts-board tr:nth-child(even) td:nth-child(even),
-        | .draughts-board tr:nth-child(odd) td:nth-child(odd) {
+        |}
+        |.draughts-board tr:nth-child(even) td:nth-child(even),
+        |.draughts-board tr:nth-child(odd) td:nth-child(odd) {
         |   background-color: #eeeeec; /* Case claire */
-        | }
-        | .draughts-board .piece {
+        |}
+        |.draughts-board .piece {
         |   cursor: pointer;
-        | }
-        | .draughts-board .piece.player1 {
+        |}
+        |.draughts-board .piece.player1 {
         |   color: #ffffff;
         |   text-shadow: 1px 1px 2px #000; 
-        | }
-        | .draughts-board .piece.player2 {
+        |}
+        |.draughts-board .piece.player2 {
         |   color: #000000; 
-        | }
-        | .draughts-board .empty-cell {
+        |}
+        |.draughts-board .empty-cell {
         |   pointer-events: none; 
-        | }
-        | .draughts-board .possible-move {
+        |}
+        |.draughts-board .possible-move {
         |   cursor: pointer;
         |   color: green; 
-        | }
+        |}
         """.stripMargin
