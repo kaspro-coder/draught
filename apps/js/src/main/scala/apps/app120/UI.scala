@@ -32,42 +32,38 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         )
 
     def renderView(userId: UserId, view: View): Frag =
-    frag(
-        div(cls := "game-container")(
-            div(cls := "eaten-pieces-left")(
-                renderEatenPieces(view.capturedPieces, view.players) // Affiche les pièces capturées
-            ),
-            div(cls := "game-content")(
-                // Informations sur l'adversaire en haut
-                div(cls := "players-info top")(
-                    div(cls := s"player-info ${if (view.players.find(_ != userId).contains(view.currentPlayer)) "current-player" else ""}")(
-                        b("Opponent: "), 
-                        view.players.find(_ != userId).getOrElse("Unknown"),
-                        br(),
-                        span(cls := "timer")(
-                            formatTimer(view.timers.getOrElse(view.players.find(_ != userId).getOrElse("Unknown"), 0L))
+        frag(
+            div(cls := "game-container")(
+                div(cls := "eaten-pieces-left")(
+                    renderEatenPieces(view.capturedPieces, view.players) // Affiche les pièces capturées
+                ),
+                div(cls := "game-content")(
+                    // Informations sur l'adversaire en haut
+                    div(cls := "players-info top")(
+                        div(cls := s"player-info ${if (view.players.find(_ != userId).contains(view.currentPlayer)) "current-player" else ""}")(
+                            b("Opponent: "), 
+                            view.players.find(_ != userId).getOrElse("Unknown")
+                        )
+                    ),
+                    renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
+                    // Informations sur le joueur en bas
+                    div(cls := "players-info bottom")(
+                        div(cls := s"player-info ${if (view.currentPlayer == userId) "current-player" else ""}")(
+                            b("You: "), 
+                            userId
                         )
                     )
                 ),
-                renderBoard(view.board, view.possibleMoves, view.players, view.currentPlayer),
-                // Informations sur le joueur en bas
-                div(cls := "players-info bottom")(
-                    div(cls := s"player-info ${if (view.currentPlayer == userId) "current-player" else ""}")(
-                        b("You: "), 
-                        userId,
-                        br(),
-                        span(cls := "timer")(
-                            formatTimer(view.timers.getOrElse(userId, 0L))
-                        )
+                div(cls := "game-info")(
+                    div(cls := s"timer ${if (view.players.find(_ != userId).contains(view.currentPlayer)) "current-player" else ""}")(
+                        formatTimer(view.timers.getOrElse(view.players.find(_ != userId).getOrElse("Unknown"), 0L))
+                    ),
+                    div(cls := s"timer ${if (view.currentPlayer == userId) "current-player" else ""}")(
+                        formatTimer(view.timers.getOrElse(userId, 0L))
                     )
                 )
             )
         )
-    )
-
-
-
-
 
     def renderEatenPieces(capturedPieces: Map[UserId, Int], players: Seq[UserId]): Frag =
         val difference = capturedPieces(players.last) - capturedPieces(players.head)
@@ -93,12 +89,6 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                 )
             )
         }
-
-
-
-
-    
-
 
     def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position], players: Seq[UserId], currPlayer: UserId): Frag = 
         if(userId == players(1))
@@ -201,7 +191,7 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
 
 
     override def css: String = super.css +
-    """|.players-info {
+     """|.players-info {
         |   display: flex;
         |   justify-content: space-between;
         |   margin: 10px 0;
@@ -217,19 +207,32 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |.player-info.current-player {
         |   color: green;
         |}
-        |.player-info .timer {
-        |   display: block;
-        |   font-size: 1rem;
-        |   font-weight: normal;
-        |   margin-top: 5px;
-        |   color: #555;
-        |}
         |.game-container {
         |    display: flex;
         |    flex-direction: row;
         |    justify-content: flex-start;
         |    align-items: center;
         |    gap: 20px; /* Space between eaten pieces and board */
+        |}
+        |.game-info {
+        |    margin-left: auto; /* Pousse le timer à droite si la largeur le permet */
+        |    display: flex;
+        |    flex-direction: column;
+        |    align-items: flex-end;
+        |    gap: 10px; /* Espace vertical entre les timers */
+        |}
+        |
+        |.game-info .timer {
+        |    display: inline-block;
+        |    font-size: 1.5rem; /* Plus grand */
+        |    font-weight: bold; /* Gras */
+        |    color: #333;
+        |    background-color: #f4f4f4; /* Fond clair */
+        |    border: 2px solid #888; /* Bordure visible */
+        |    border-radius: 8px; /* Coins arrondis */
+        |    padding: 10px 20px; /* Espacement interne pour un aspect d'encadré */
+        |    box-shadow: 0 0 5px rgba(0,0,0,0.1); /* Légère ombre portée */
+        |    text-align: center;
         |}
         |.eaten-pieces-left {
         |    display: flex;
