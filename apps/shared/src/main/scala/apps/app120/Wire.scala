@@ -41,11 +41,16 @@ object Wire extends AppWire[Event, View]:
 
   // Format pour les vues
   override object viewFormat extends WireFormat[View]:
+    object LongWire extends WireFormat[Long]:
+      def encode(t: Long): ujson.Value = Num(t.toDouble)
+      def decode(js: ujson.Value): Try[Long] = Try(js.num.toLong)
+
     private val boardFormat = VectorWire(VectorWire(OptionWire(pieceFormat)))
     private val userIdFormat = StringWire
     private val movesFormat = VectorWire(positionFormat)
     private val playersFormat = SeqWire(userIdFormat)
-    private val capturedPiecesFormat = MapWire(userIdFormat, IntWire) 
+    private val capturedPiecesFormat = MapWire(userIdFormat, IntWire)
+    private val timersFormat =  MapWire(userIdFormat, LongWire)
 
 
     override def encode(view: View): Value =
@@ -54,7 +59,8 @@ object Wire extends AppWire[Event, View]:
         "currentPlayer" -> userIdFormat.encode(view.currentPlayer),
         "possibleMoves" -> movesFormat.encode(view.possibleMoves),
         "players" -> playersFormat.encode(view.players),
-        "capturedPieces" -> capturedPiecesFormat.encode(view.capturedPieces)
+        "capturedPieces" -> capturedPiecesFormat.encode(view.capturedPieces),
+        "timers" -> timersFormat.encode(view.timers)
       )
 
 
@@ -65,7 +71,8 @@ object Wire extends AppWire[Event, View]:
         possibleMoves <- movesFormat.decode(json("possibleMoves"))
         players <- playersFormat.decode(json("players"))
         capturedPieces <- capturedPiecesFormat.decode(json("capturedPieces"))
-      yield View(board, currentPlayer, possibleMoves, players,capturedPieces)
+        timers <- timersFormat.decode(json("timers"))
+      yield View(board, currentPlayer, possibleMoves, players,capturedPieces, timers)
 
 
   // Format pour les positions
