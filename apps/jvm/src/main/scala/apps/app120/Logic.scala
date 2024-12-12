@@ -1,10 +1,10 @@
 package apps.app120
 
 import cs214.webapp.*
-import cs214.webapp.server.StateMachine
+import cs214.webapp.server.ClockDrivenStateMachine
 import scala.util.{Try, Success, Failure}
 
-class Logic extends StateMachine[Event, State, View]:
+class Logic extends ClockDrivenStateMachine[Event, State, View]:
 
   override val appInfo: AppInfo = AppInfo(
     id = "app120",
@@ -13,7 +13,9 @@ class Logic extends StateMachine[Event, State, View]:
     year = 2024
   )
 
-  override val wire: AppWire[Event, View] = Wire
+  override val clockPeriodMs: Int = 1000
+
+  override val clockDrivenWire: AppWire[Event, View] = Wire
 
   // Initialisation de l'état du jeu
   override def init(clients: Seq[UserId]): State =
@@ -28,22 +30,34 @@ class Logic extends StateMachine[Event, State, View]:
       capturedPieces = clients.map(_ -> 0).toMap,
       possibleMoves = Vector.empty,
       phase = GamePhase.PieceSelection,
-      players = clients.take(2)
+      players = clients.take(2),
+      timers = clients.take(2).map(_ -> 600000L).toMap
     )
 
   // Transition (gestion des événements)
   override def transition(state: State)(
       userId: UserId,
-      event: Event
+      event: Either[Tick, Event]
   ): Try[Seq[Action[State]]] = Try {
-    if state.phase == GamePhase.Finished then
-      throw IllegalMoveException(s"Game has already finished,  has won !")
-
-    if state.currentPlayer != userId then
-      throw IllegalMoveException("Not your turn.")
-
+  
     event match
-      case Event.SelectPiece(position) =>
+      case Left(Tick(_))  =>
+        val defaultTimer: Long = 0L
+        val player = state.currentPlayer
+        val timer: Long = state.timers.getOrElse(player, defaultTimer)
+        if timer - clockPeriodMs <= 0 then
+          
+          Seq(Action.Render(state.copy(phase = GamePhase.Finished)))
+          
+        else
+          val newTimerValue = timer - clockPeriodMs
+          
+          Seq(Action.Render(state.copy(
+            timers = state.timers.updated(state.currentPlayer, newTimerValue)
+          )))
+      case Right(Event.SelectPiece(position)) =>
+        if state.currentPlayer != userId then
+          throw IllegalMoveException("It's not your turn!")
         state.board.lift(position.row).flatMap(_.lift(position.col)) match
           case Some(Some(piece)) if piece.owner == userId =>
             val newPossibleMoves = getPossibleMoves(state, position, false)
@@ -51,7 +65,9 @@ class Logic extends StateMachine[Event, State, View]:
             Seq(Action.Render(newState))
           case _ => throw IllegalMoveException("Invalid piece selection.")
 
-      case Event.MovePiece(from, to) =>
+      case Right(Event.MovePiece(from, to)) =>
+        if state.currentPlayer != userId then
+          throw IllegalMoveException("It's not your turn!")
         if state.phase != GamePhase.MoveSelection then
           throw IllegalMoveException("Please choose a piece.")
         applyMove(state, from, to).map { newState =>
@@ -59,6 +75,7 @@ class Logic extends StateMachine[Event, State, View]:
         }.getOrElse {
           throw IllegalMoveException("Invalid move.")
         }
+      case _ => Seq()
   }
 
   // Projection : Vue spécifique pour le joueur
@@ -88,7 +105,8 @@ class Logic extends StateMachine[Event, State, View]:
       currentPlayer = state.currentPlayer, 
       possibleMoves = state.possibleMoves,
       players = state.players,
-      capturedPieces = state.capturedPieces
+      capturedPieces = state.capturedPieces,
+      timers = state.timers
     )
   }
   def hasAnyCapture(state: State): Boolean = {
