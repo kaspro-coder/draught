@@ -179,20 +179,26 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
 
     // Génère tous les mouvements possibles pour un pion classique
     def manMoves(piece: Piece, from: Position): Vector[Position] = {
-      val directions =
+      val forwardDirections =
         if (piece.owner == state.players.head) Vector((1, -1), (1, 1)) 
         else if (piece.owner == state.players.last) Vector((-1, -1), (-1, 1)) 
-        else Vector.empty 
+        else Vector.empty
 
-      directions.flatMap { case (dr, dc) =>
+      val allDirections = Vector((1, -1), (1, 1), (-1, -1), (-1, 1)) 
+
+      val simpleMoves = forwardDirections.flatMap { case (dr, dc) =>
+        val target = Position(from.row + dr, from.col + dc)
+        if (isEmpty(target) && !hasMoved) Vector(target) else Vector.empty
+      }
+
+      val captureMoves = allDirections.flatMap { case (dr, dc) =>
         val target = Position(from.row + dr, from.col + dc)
         val jump = Position(from.row + 2 * dr, from.col + 2 * dc)
 
-        if (isEnemyPiece(target, piece.owner) && isEmpty(jump)) Vector(jump) // Capture possible
-        else if (isEmpty(target) && !hasMoved) Vector(target) // Mouvement simple (si pas déjà bougé)
-        else 
-          Vector.empty
+        if (isEnemyPiece(target, piece.owner) && isEmpty(jump)) Vector(jump) else Vector.empty
       }
+
+      simpleMoves ++ captureMoves
     }
     def kingMoves(piece: Piece, from: Position): Vector[Position] = {
       val directions = Vector((-1, -1), (-1, 1), (1, -1), (1, 1))
