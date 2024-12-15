@@ -7,6 +7,8 @@ import cs214.webapp.UserId
 enum Event:
   case SelectPiece(position: Position)       // Sélection d'une pièce
   case MovePiece(from: Position, to: Position) // Déplacement d'une pièce
+  case RestartGame
+  case Surrender
 
 // Position sur le plateau
 case class Position(row: Int, col: Int)
@@ -16,6 +18,7 @@ enum GamePhase:
   case PieceSelection                   // Séléction de la pièce
   case MoveSelection                    // Pièce choisie
   case Finished(winner: UserId)
+  
 
 // État complet du jeu
 case class State(
@@ -46,7 +49,8 @@ case class View(
     possibleMoves: Vector[Position],      // Coups possibles
     players: Seq[UserId],                 // Liste des joueurs
     capturedPieces: Map[UserId, Int],     // Pièces capturées
-    timers: Map[UserId, Long]
+    timers: Map[UserId, Long],
+    winner: Option[UserId]
 
 )
 

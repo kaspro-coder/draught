@@ -16,14 +16,17 @@ object Wire extends AppWire[Event, View]:
 
   // Format pour les événements
   override object eventFormat extends WireFormat[Event]:
-    
+
     override def encode(event: Event): Value =
       event match
         case SelectPiece(position) =>
           Obj("type" -> "SelectPiece", "position" -> positionFormat.encode(position))
         case MovePiece(from, to) =>
           Obj("type" -> "MovePiece", "from" -> positionFormat.encode(from), "to" -> positionFormat.encode(to))
-
+        case RestartGame =>
+          Obj("type" -> "RestartGame") // Pas de données spécifiques pour RestartGame
+        case Surrender =>
+          Obj("type" -> "Surrender") // Encodage pour abandon
 
     override def decode(json: Value): Try[Event] =
       Try(json("type").str).flatMap {
@@ -34,10 +37,13 @@ object Wire extends AppWire[Event, View]:
             from <- positionFormat.decode(json("from"))
             to <- positionFormat.decode(json("to"))
           yield MovePiece(from, to)
+        case "RestartGame" =>
+          Success(RestartGame) // Pas de données spécifiques à décoder
+        case "Surrender" =>
+          Success(Surrender) // Décodage pour abandon
         case unknown =>
           Failure(DecodingException(s"Invalid Event type: $unknown"))
       }
-
 
   // Format pour les vues
   override object viewFormat extends WireFormat[View]:
@@ -51,6 +57,7 @@ object Wire extends AppWire[Event, View]:
     private val playersFormat = SeqWire(userIdFormat)
     private val capturedPiecesFormat = MapWire(userIdFormat, IntWire)
     private val timersFormat =  MapWire(userIdFormat, LongWire)
+    private val winnerFormat = OptionWire(StringWire)
 
 
     override def encode(view: View): Value =
@@ -60,7 +67,8 @@ object Wire extends AppWire[Event, View]:
         "possibleMoves" -> movesFormat.encode(view.possibleMoves),
         "players" -> playersFormat.encode(view.players),
         "capturedPieces" -> capturedPiecesFormat.encode(view.capturedPieces),
-        "timers" -> timersFormat.encode(view.timers)
+        "timers" -> timersFormat.encode(view.timers),
+        "winner" -> winnerFormat.encode(view.winner)
       )
 
 
@@ -72,7 +80,8 @@ object Wire extends AppWire[Event, View]:
         players <- playersFormat.decode(json("players"))
         capturedPieces <- capturedPiecesFormat.decode(json("capturedPieces"))
         timers <- timersFormat.decode(json("timers"))
-      yield View(board, currentPlayer, possibleMoves, players,capturedPieces, timers)
+        winner <-winnerFormat.decode(json("winner"))
+      yield View(board, currentPlayer, possibleMoves, players,capturedPieces, timers, winner)
 
 
   // Format pour les positions

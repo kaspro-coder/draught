@@ -48,9 +48,7 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         val otherPlayer = state.players.find(_ != player).getOrElse(throw new IllegalStateException("No other player found"))
         if timer - clockPeriodMs <= 0 then
           Seq(
-            Action.Render(state.copy(phase = GamePhase.Finished(otherPlayer))),
-            Action.Alert(s"$otherPlayer won the game")
-          )
+            Action.Render(state.copy(phase = GamePhase.Finished(otherPlayer)))           )
         else
           val newTimerValue = timer - clockPeriodMs
           Seq(Action.Render(state.copy(
@@ -60,7 +58,7 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         val otherPlayer = state.players.find(_ != state.currentPlayer).getOrElse(throw new IllegalStateException("No other player found"))
         Seq(
           Action.Render(state.copy(phase = GamePhase.Finished(otherPlayer))),
-          Action.Alert(s"$otherPlayer won the game")
+          
         )
       case Right(Event.SelectPiece(position)) =>
         if state.currentPlayer != userId then
@@ -82,10 +80,14 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         }.getOrElse {
           throw IllegalMoveException("Invalid move.")
         }
+      case Right(Event.RestartGame) =>
+        Seq(Action.Render(init(state.players)))
+      case Right(Event.Surrender) =>
+        val otherPlayer = state.players.find(_ != state.currentPlayer).getOrElse(throw new IllegalStateException("No other player found"))
+        Seq(Action.Render(state.copy(phase = GamePhase.Finished(otherPlayer))))
       case _ => Seq()
   }
 
-  // Projection : Vue spécifique pour le joueur
   override def project(state: State)(userId: UserId): View = {
     // Projection du plateau
     val boardView = state.board.map(_.map {
@@ -96,12 +98,10 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         ))
       case None => None
     })
-    // Détermine le gagnant si le jeu est terminé
-    val winner = /*state.phase match {
-      case GamePhase.Finished(winnerOption) => winnerOption
+    val winnerView: Option[String] = state.phase match
+      case GamePhase.Finished(winnerOption) => Some(winnerOption)
       case _ => None
-    }*/ None
-    // Création de la vue
+
 
     val adjustedBoardView =
       if (state.currentPlayer == userId) boardView.reverse
@@ -113,7 +113,8 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       possibleMoves = state.possibleMoves,
       players = state.players,
       capturedPieces = state.capturedPieces,
-      timers = state.timers
+      timers = state.timers,
+      winner = winnerView
     )
   }
   def hasAnyCapture(state: State): Boolean = {

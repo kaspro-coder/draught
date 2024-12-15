@@ -28,7 +28,8 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
     override def render(userId: UserId, view: View): Frag =
         frag(
             h2(b("Draughts: ")),
-            renderView(userId, view)
+            renderView(userId, view),
+            view.winner.map(status => renderGameOverDialog(status == userId)).getOrElse(frag())
         )
 
     def renderView(userId: UserId, view: View): Frag =
@@ -60,6 +61,11 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                     ),
                     div(cls := s"timer ${if (view.currentPlayer == userId) "current-player" else ""}")(
                         formatTimer(view.timers.getOrElse(userId, 0L))
+                    ),
+                     button(cls := "btn btn-surrender", onclick := { () =>
+                        sendEvent(Event.Surrender)
+                    })(
+                        span("🏳 ", "Surrender") // Drapeau blanc avec texte
                     )
                 )
             )
@@ -187,7 +193,24 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         val minutes = (timeInMillis / 1000) / 60
         frag(f"$minutes%02d:$seconds%02d")
     
-    
+    def renderGameOverDialog(status: Boolean): Frag = 
+    div(cls := "game-over-dialog")(
+        div(cls := "game-over-content")(
+            h3(if (status) "You won!" else "You lost!"),
+            div(cls := "game-over-buttons")(
+                button(cls := "btn btn-red", onclick := { () =>
+                    // Redirige l'utilisateur vers le menu principal
+                    dom.window.location.href = "http://localhost:8080"
+                })("Main Menu"),
+                button(cls := "btn btn-green", onclick := { () =>
+                    // Action pour relancer la partie
+                    sendEvent(Event.RestartGame)
+                })("Play Again")
+            )
+        )
+    )
+
+
 
 
     override def css: String = super.css +
@@ -233,6 +256,22 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |    padding: 10px 20px; /* Espacement interne pour un aspect d'encadré */
         |    box-shadow: 0 0 5px rgba(0,0,0,0.1); /* Légère ombre portée */
         |    text-align: center;
+        |}
+        |.btn-surrender.small {
+        |    width: 40px; /* Taille adaptée pour un bouton petit */
+        |    height: 40px; /* Hauteur égale à la largeur pour un bouton carré */
+        |    border: none; /* Pas de bordure visible */
+        |    background-color: transparent; /* Fond transparent */
+        |    font-size: 1.5rem; /* Taille du drapeau */
+        |    display: flex; /* Centrer le contenu */
+        |    justify-content: center;
+        |    align-items: center;
+        |    cursor: pointer; /* Afficher le pointeur de clic */
+        |    padding: 0; /* Retirer les marges internes */
+        |}
+        |.btn-surrender.small:hover {
+        |    background-color: rgba(200, 200, 200, 0.5); /* Légère mise en surbrillance au survol */
+        |    border-radius: 50%; /* Rond au survol */
         |}
         |.eaten-pieces-left {
         |    display: flex;
@@ -292,4 +331,46 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
         |   cursor: pointer;
         |   color: green; 
         |}
+        |.game-over-dialog {
+        |    position: fixed;
+        |    top: 0;
+        |    left: 0;
+        |    width: 100%;
+        |    height: 100%;
+        |    background-color: rgba(0, 0, 0, 0.7);
+        |    display: flex;
+        |    justify-content: center;
+        |    align-items: center;
+        |    z-index: 1000;
+        |}
+        |.game-over-content {
+        |    background: white;
+        |    padding: 20px;
+        |    border-radius: 10px;
+        |    text-align: center;
+        |    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        |}
+        |.game-over-buttons {
+        |    margin-top: 20px;
+        |    display: flex;
+        |    gap: 10px;
+        |    justify-content: center;
+        |}
+        |.btn {
+        |    padding: 10px 20px;
+        |    border: none;
+        |    border-radius: 5px;
+        |    font-size: 1rem;
+        |    cursor: pointer;
+        |}
+        |.btn-red {
+        |    background-color: #ff4d4d;
+        |    color: white;
+        |}
+        |.btn-green {
+        |    background-color: #4caf50;
+        |    color: white;
+        |}
+        
+        |
         """.stripMargin
