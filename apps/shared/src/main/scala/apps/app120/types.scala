@@ -15,7 +15,7 @@ case class Position(row: Int, col: Int)
 enum GamePhase:
   case PieceSelection                   // Séléction de la pièce
   case MoveSelection                    // Pièce choisie
-  case Finished // Partie terminée (gagnant ou nul)
+  case Finished(winner: UserId)
 
 // État complet du jeu
 case class State(

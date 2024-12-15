@@ -45,16 +45,23 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         val defaultTimer: Long = 0L
         val player = state.currentPlayer
         val timer: Long = state.timers.getOrElse(player, defaultTimer)
+        val otherPlayer = state.players.find(_ != player).getOrElse(throw new IllegalStateException("No other player found"))
         if timer - clockPeriodMs <= 0 then
-          
-          Seq(Action.Render(state.copy(phase = GamePhase.Finished)))
-          
+          Seq(
+            Action.Render(state.copy(phase = GamePhase.Finished(otherPlayer))),
+            Action.Alert(s"$otherPlayer won the game")
+          )
         else
           val newTimerValue = timer - clockPeriodMs
-          
           Seq(Action.Render(state.copy(
             timers = state.timers.updated(state.currentPlayer, newTimerValue)
           )))
+      case _ if(!anyPossibleMove(state)) =>
+        val otherPlayer = state.players.find(_ != state.currentPlayer).getOrElse(throw new IllegalStateException("No other player found"))
+        Seq(
+          Action.Render(state.copy(phase = GamePhase.Finished(otherPlayer))),
+          Action.Alert(s"$otherPlayer won the game")
+        )
       case Right(Event.SelectPiece(position)) =>
         if state.currentPlayer != userId then
           throw IllegalMoveException("It's not your turn!")
@@ -128,7 +135,17 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
     }
   }
 
-
+  def anyPossibleMove(state: State): Boolean = 
+    val board = state.board
+    val currentPlayer = state.currentPlayer
+    board.zipWithIndex.exists { case (row, rowIndex) =>
+      row.zipWithIndex.exists { case (cell, colIndex) =>
+        cell.exists { piece =>
+          piece.owner == currentPlayer &&
+          calculatePossibleMoves(state, Position(rowIndex, colIndex), hasMoved = false).nonEmpty
+        }
+      }
+    }
 
   def getPossibleMoves(state: State, position: Position, hasMoved: Boolean): Vector[Position] = {
     val board = state.board
@@ -156,8 +173,6 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       possibleMoves
     }
   }
-
-
 
   // Calculer les mouvements possibles pour une pièce
   def calculatePossibleMoves(state: State, position: Position, hasMoved: Boolean): Vector[Position] = 
@@ -206,35 +221,27 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       directions.flatMap { case (dr, dc) =>
         LazyList
           .from(1)
-          .map(i => Position(from.row + i * dr, from.col + i * dc)) // Génère les positions en diagonale
-          .takeWhile(isWithinBounds) // Arrête si la position est hors limites
-          .span(pos => isEmpty(pos)) match { // Sépare les positions vides et celles où il y a une pièce
+          .map(i => Position(from.row + i * dr, from.col + i * dc)) 
+          .takeWhile(isWithinBounds) 
+          .span(pos => isEmpty(pos)) match { 
             case (emptyPositions, remainingPositions) =>
               val captures = remainingPositions.headOption match {
                 case Some(enemyPos) if isEnemyPiece(enemyPos, piece.owner) =>
                   val jumpPos = Position(enemyPos.row + dr, enemyPos.col + dc)
-                  if (isEmpty(jumpPos)) Vector(jumpPos) else Vector.empty // Capture possible
-                case _ => Vector.empty // Pas de capture possible
+                  if (isEmpty(jumpPos)) Vector(jumpPos) else Vector.empty 
+                case _ => Vector.empty 
               }
-              emptyPositions ++ captures // Combine les mouvements simples et les captures
+              emptyPositions ++ captures 
           }
       }
     }
 
       board(position.row)(position.col) match 
         case Some(piece) =>
-          // Vérifie le type de la pièce
-          
-          piece.pieceType match {
-            case PieceType.Man => manMoves(piece, position) // Appelle manMoves si c'est un pion classique
-            case PieceType.King => kingMoves(piece, position) // Appelle kingMoves si c'est un roi
-          }
-
-        case None =>
-          // Si la case est vide, aucun mouvement n'est possible
-          Vector.empty
-
-  
+          piece.pieceType match 
+            case PieceType.Man => manMoves(piece, position) 
+            case PieceType.King => kingMoves(piece, position)
+        case None => Vector.empty
 
   def applyMove(state: State, from: Position, to: Position): Try[State] = Try {
     val board = state.board
@@ -257,9 +264,7 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       (1 to steps).map(i => Position(from.row + i * dr, from.col + i * dc)).toVector
         .filter(pos => state.board(pos.row)(pos.col).isDefined)
 
-    if (!isValidMove(state, from, to)) {
-      throw new IllegalArgumentException("Invalid move.")
-    }
+    if (!isValidMove(state, from, to)) throw new IllegalArgumentException("Invalid move.")
 
     // Met à jour le plateau en supprimant la pièce de la position initiale
     val clearedBoard = board.updated(from.row, board(from.row).updated(from.col, None))
@@ -311,7 +316,7 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         currentPlayer = state.currentPlayer,
         capturedPieces = updatedCapturedPieces,
         possibleMoves = newPossibleMoves,
-        phase = GamePhase.MoveSelection // Le joueur continue à jouer
+        phase = GamePhase.MoveSelection 
       )
     } else {
       // Sinon, on passe au joueur suivant
@@ -321,7 +326,7 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         currentPlayer = nextPlayer,
         capturedPieces = updatedCapturedPieces,
         possibleMoves = Vector.empty,
-        phase = GamePhase.PieceSelection // Le joueur suivant doit sélectionner une pièce
+        phase = GamePhase.PieceSelection
       )
     }
   }
