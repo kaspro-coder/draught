@@ -3,58 +3,95 @@ package apps.app120
 import cs214.webapp.UserId
 
 
-// Événements déclenchés par les joueurs
+/**
+ * Events triggered by players during the game.
+ */
 enum Event:
-  case SelectPiece(position: Position)       // Sélection d'une pièce
-  case MovePiece(from: Position, to: Position) // Déplacement d'une pièce
-  case RestartGame
-  case Surrender
+  case SelectPiece(position: Position)       //  Event for selecting a piece on the board.
+  case MovePiece(from: Position, to: Position) // Event for moving a piece from one position to another.
+  case RestartGame                            // Event for restarting the game.
+  case Surrender                              // Event for surrendering the game.
 
-// Position sur le plateau
+/**
+ * Represents a position on the board.
+ *
+ * @param row The row index of the position.
+ * @param col The column index of the position.
+ */
 case class Position(row: Int, col: Int)
 
-// États possibles du jeu
+// Possible phases of the game.
 enum GamePhase:
-  case PieceSelection                   // Séléction de la pièce
-  case MoveSelection                    // Pièce choisie
-  case Finished(winner: UserId)
+  case PieceSelection                   // Phase where the player needs to select a piece to move.
+  case MoveSelection                    // Phase where the player has selected a piece and must choose a move.
+  case Finished(winner: UserId)         // Phase indicating the game has finished.
   
 
-// État complet du jeu
+/**
+ * Represents the complete state of the game at any point.
+ *
+ * @param board The game board, represented as a 2D vector of optional pieces (None for empty squares).
+ * @param currentPlayer The ID of the player whose turn it is.
+ * @param possibleMoves A vector of positions indicating possible moves for the currently selected piece.
+ * @param capturedPieces A map of each player's ID to the number of pieces they have captured.
+ * @param phase The current phase of the game.
+ * @param players A sequence of the two players participating in the game.
+ * @param timers A map of each player's ID to their remaining time (in milliseconds).
+ */
 case class State(
-    board: Vector[Vector[Option[Piece]]], // Plateau (pièces ou vide)
-    currentPlayer: UserId,                // Joueur actuel
-    possibleMoves: Vector[Position],      // Coups possibles pour la pièce sélectionnée
-    capturedPieces: Map[UserId, Int],     // Pièces capturées par chaque joueur
-    phase: GamePhase,                     // Phase actuelle du jeu
-    players : Seq[UserId],                // Liste des joueurs 
-    timers: Map[UserId, Long]             // Horloges de chaque joueur
+    board: Vector[Vector[Option[Piece]]], 
+    currentPlayer: UserId,                
+    possibleMoves: Vector[Position],      
+    capturedPieces: Map[UserId, Int],    
+    phase: GamePhase,                     
+    players : Seq[UserId],               
+    timers: Map[UserId, Long]             
 )
 
-// Types de pièce
+// Represents the different types of pieces in the game.
 enum PieceType:
-  case Man    // Pion classique
-  case King   // Dame
+  case Man    // A standard piece (man).
+  case King   //  A promoted piece (king).
 
-// Représentation d'une pièce
+/**
+ * Represents a piece on the board.
+ *
+ * @param pieceType The type of the piece (man or king).
+ * @param owner The user ID of the player who owns this piece.
+ */
 case class Piece(
     pieceType: PieceType,
-    owner: UserId // Propriétaire de la pièce
+    owner: UserId 
 )
 
-// Vue personnalisée pour les joueurs
+/**
+ * A customized view of the game for a player.
+ *
+ * @param board The projected state of the board.
+ * @param currentPlayer The user ID of the player whose turn it is.
+ * @param possibleMoves A vector of positions indicating the possible moves.
+ * @param players The list of players in the game.
+ * @param capturedPieces A map of each player's ID to the number of pieces they have captured.
+ * @param timers A map of each player's ID to their remaining time (in milliseconds).
+ * @param winner The ID of the winning player, if the game is finished.
+ */
 case class View(
-    board: Vector[Vector[Option[Piece]]], // État projeté du plateau
-    currentPlayer: UserId,                // Joueur actuel
-    possibleMoves: Vector[Position],      // Coups possibles
-    players: Seq[UserId],                 // Liste des joueurs
-    capturedPieces: Map[UserId, Int],     // Pièces capturées
+    board: Vector[Vector[Option[Piece]]], 
+    currentPlayer: UserId,                
+    possibleMoves: Vector[Position],     
+    players: Seq[UserId],                 
+    capturedPieces: Map[UserId, Int],    
     timers: Map[UserId, Long],
     winner: Option[UserId]
 
 )
 
-// Vue d'une pièce
+/**
+ * A view of a piece customized for the player.
+ *
+ * @param pieceType The type of the piece (man or king).
+ * @param isYours Indicates if the piece belongs to the current player.
+ */
 case class PieceView(
     pieceType: PieceType,
     isYours: Boolean // Indique si la pièce appartient au joueur actuel

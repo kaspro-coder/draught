@@ -4,7 +4,16 @@ import cs214.webapp.*
 import cs214.webapp.server.ClockDrivenStateMachine
 import scala.util.{Try, Success, Failure}
 
+/**
+ * Class handling the logic for the Draught Game.
+ * Extends `ClockDrivenStateMachine` to manage events, state transitions, and projections.
+ */
+
 class Logic extends ClockDrivenStateMachine[Event, State, View]:
+
+
+
+  /** App information for identification purposes */
 
   override val appInfo: AppInfo = AppInfo(
     id = "app120",
@@ -13,11 +22,18 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
     year = 2024
   )
 
+    /** The clock period in milliseconds */
   override val clockPeriodMs: Int = 1000
 
+    /** The wire format used for events and views */
   override val clockDrivenWire: AppWire[Event, View] = Wire
 
-  // Initialisation de l'état du jeu
+  /**
+   * Initializes the game state.
+   * 
+   * @param clients A sequence of user IDs for the two players.
+   * @return The initial state of the game.
+   */
   override def init(clients: Seq[UserId]): State =
     val board = Vector.tabulate(8, 8) { (row, col) =>
       if (row < 3 && (row + col) % 2 == 1) Some(Piece(PieceType.Man, clients.head))
@@ -34,7 +50,14 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       timers = clients.take(2).map(_ -> 600000L).toMap
     )
 
-  // Transition (gestion des événements)
+  /**
+   * Handles state transitions based on events.
+   * 
+   * @param state The current state of the game.
+   * @param userId The user ID of the player initiating the event.
+   * @param event The event to process (either a tick or a game event).
+   * @return A sequence of actions resulting from the transition.
+   */
   override def transition(state: State)(
       userId: UserId,
       event: Either[Tick, Event]
@@ -88,8 +111,15 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       case _ => Seq()
   }
 
+  /**
+   * Projects the current game state into a view specific to the given user.
+   * 
+   * @param state The current state of the game.
+   * @param userId The user ID of the player requesting the view.
+   * @return A view of the game tailored for the player.
+   */
   override def project(state: State)(userId: UserId): View = {
-    // Projection du plateau
+
     val boardView = state.board.map(_.map {
       case Some(piece) =>
         Some(Piece(
@@ -117,6 +147,12 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       winner = winnerView
     )
   }
+  /**
+   * Checks if any piece of the current player can perform a capture.
+   * 
+   * @param state The current state of the game.
+   * @return True if any capture is possible, false otherwise.
+   */
   def hasAnyCapture(state: State): Boolean = {
     val board = state.board
     val currentPlayer = state.currentPlayer
@@ -135,7 +171,13 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       }
     }
   }
-
+  
+  /**
+   * Checks if any move is possible for the current player.
+   * 
+   * @param state The current state of the game.
+   * @return True if at least one move is possible, false otherwise.
+   */
   def anyPossibleMove(state: State): Boolean = 
     val board = state.board
     val currentPlayer = state.currentPlayer
@@ -148,52 +190,84 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       }
     }
 
+  /**
+   * Calculates the possible moves for a piece at a specific position.
+   * 
+   * @param state The current state of the game.
+   * @param position The position of the piece.
+   * @param hasMoved Indicates if the piece has already moved this turn.
+   * @return A vector of all possible moves.
+   */  
   def getPossibleMoves(state: State, position: Position, hasMoved: Boolean): Vector[Position] = {
     val board = state.board
     val currentPlayer = state.currentPlayer
 
-    // Vérifiez si des captures sont possibles pour toutes les pièces
     val globalCapturesAvailable = hasAnyCapture(state)
 
-    // Obtenez les mouvements possibles pour la pièce à la position donnée
     val possibleMoves = calculatePossibleMoves(state, position, hasMoved)
 
     if (globalCapturesAvailable) {
-      // Filtrer uniquement les captures pour cette pièce
       possibleMoves.filter { target =>
         val from = position
         val dr = (target.row - from.row).sign
         val dc = (target.col - from.col).sign
         val intermediate = Position(from.row + dr, from.col + dc)
 
-        // Vérifiez si une capture existe
         board(intermediate.row)(intermediate.col).exists(_.owner != currentPlayer)
       }
     } else {
-      // Retourner tous les mouvements possibles (aucune capture globale disponible)
       possibleMoves
     }
   }
 
-  // Calculer les mouvements possibles pour une pièce
+  /**
+   * Calculates all possible moves for a piece.
+   * 
+   * @param state The current state of the game.
+   * @param position The position of the piece to analyze.
+   * @param hasMoved Indicates if the piece has already moved.
+   * @return A vector of all possible moves.
+   */
   def calculatePossibleMoves(state: State, position: Position, hasMoved: Boolean): Vector[Position] = 
     val board = state.board
     val size = board.length
     val currentPlayer = state.currentPlayer
-  
-    // Vérifie si une position est valide (dans les limites du plateau)
+
+    /**
+     * Checks if a position is within the bounds of the board.
+     *
+     * @param pos The position to check.
+     * @return True if the position is within the board's dimensions, false otherwise.
+     */
     def isWithinBounds(pos: Position): Boolean =
       pos.row >= 0 && pos.row < size && pos.col >= 0 && pos.col < size
 
-    // Vérifie si une case est vide
+    /**
+     * Checks if a position on the board is empty.
+     *
+     * @param pos The position to check.
+     * @return True if the position is within bounds and unoccupied, false otherwise.
+     */  
     def isEmpty(pos: Position): Boolean =
       isWithinBounds(pos) && board(pos.row)(pos.col).isEmpty
 
-    // Vérifie si une case contient une pièce ennemie
+    /**
+     * Checks if a position contains an enemy piece.
+     *
+     * @param pos The position to check.
+     * @param owner The current player's ID.
+     * @return True if the position contains a piece owned by the opponent, false otherwise.
+     */
     def isEnemyPiece(pos: Position, owner: UserId): Boolean =
       isWithinBounds(pos) && board(pos.row)(pos.col).exists(_.owner != owner)
 
-    // Génère tous les mouvements possibles pour un pion classique
+    /**
+     * Generates all possible moves for a standard piece (man).
+     *
+     * @param piece The piece to evaluate.
+     * @param from The position of the piece on the board.
+     * @return A vector of all valid positions the piece can move to, including captures.
+     */
     def manMoves(piece: Piece, from: Position): Vector[Position] = {
       val forwardDirections =
         if (piece.owner == state.players.head) Vector((1, -1), (1, 1)) 
@@ -216,6 +290,13 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
 
       simpleMoves ++ captureMoves
     }
+    /**
+     * Generates all possible moves for a king piece.
+     *
+     * @param piece The king piece to evaluate.
+     * @param from The position of the king on the board.
+     * @return A vector of all valid positions the king can move to, including captures.
+     */
     def kingMoves(piece: Piece, from: Position): Vector[Position] = {
       val directions = Vector((-1, -1), (-1, 1), (1, -1), (1, 1))
 
@@ -243,7 +324,17 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
             case PieceType.Man => manMoves(piece, position) 
             case PieceType.King => kingMoves(piece, position)
         case None => Vector.empty
+        
 
+
+  /**
+   * Applies a move to the game state.
+   * 
+   * @param state The current state of the game.
+   * @param from The initial position of the piece.
+   * @param to The destination position of the piece.
+   * @return The new state of the game after the move is applied.
+   */
   def applyMove(state: State, from: Position, to: Position): Try[State] = Try {
     val board = state.board
     val piece = board(from.row)(from.col).getOrElse(
@@ -256,7 +347,13 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         val possibleMoves = calculatePossibleMoves(state, from, hasMoved = false)
         possibleMoves.contains(to)
       }
-
+    /**
+     * Determines the positions of all pieces captured during a move.
+     *
+     * @param from The starting position of the piece.
+     * @param to The ending position of the piece.
+     * @return A vector of positions representing the captured pieces.
+     */
     def capturedPiecesPositions(from: Position, to: Position): Vector[Position] = 
       val dr = (to.row - from.row).sign
       val dc = (to.col - from.col).sign
@@ -267,10 +364,8 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
 
     if (!isValidMove(state, from, to)) throw new IllegalArgumentException("Invalid move.")
 
-    // Met à jour le plateau en supprimant la pièce de la position initiale
     val clearedBoard = board.updated(from.row, board(from.row).updated(from.col, None))
 
-    // Vérifie les captures
     val capturedPositions = capturedPiecesPositions(from, to)
     val boardAfterCapture = capturedPositions.foldLeft(clearedBoard) { (updatedBoard, pos) =>
       updatedBoard.updated(pos.row, updatedBoard(pos.row).updated(pos.col, None))
@@ -282,7 +377,6 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       state.capturedPieces(state.currentPlayer) + capturesCount
     )
 
-    // Vérifie la promotion
     val promotedPiece =
       if (piece.pieceType == PieceType.Man && (to.row == 0 || to.row == board.size - 1)) {
         piece.copy(pieceType = PieceType.King)
@@ -290,27 +384,22 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         piece
       }
 
-    // Ajoute la pièce déplacée à la nouvelle position
     val updatedBoard = boardAfterCapture.updated(to.row, boardAfterCapture(to.row).updated(to.col, Some(promotedPiece)))
 
-    // Vérifie si la pièce a capturé
     val hasCaptured = capturesCount > 0
 
-    // Calcul des mouvements possibles pour le prochain tour avec la même pièce
     val newPossibleMoves =
       if (hasCaptured) calculatePossibleMoves(
         state.copy(board = updatedBoard),
         to,
         hasMoved = true
       ).filter { target =>
-        // Seules les captures sont autorisées si la pièce peut rejouer
         val dr = (target.row - to.row).sign
         val dc = (target.col - to.col).sign
         val intermediate = Position(to.row + dr, to.col + dc)
         updatedBoard(intermediate.row)(intermediate.col).exists(_.owner != state.currentPlayer)
       } else Vector.empty
 
-    // Si la pièce peut encore capturer, la phase reste MoveSelection
     if (newPossibleMoves.nonEmpty) {
       state.copy(
         board = updatedBoard,
@@ -320,7 +409,6 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
         phase = GamePhase.MoveSelection 
       )
     } else {
-      // Sinon, on passe au joueur suivant
       val nextPlayer = state.capturedPieces.keys.find(_ != state.currentPlayer).getOrElse(state.currentPlayer)
       state.copy(
         board = updatedBoard,

@@ -9,22 +9,56 @@ import org.scalajs.dom
 
 import scala.scalajs.js.annotation.{JSExportAll, JSExportTopLevel}
 
+/**
+ * Entry point for the Draughts game client-side application.
+ * Provides the user interface and interactions for the game.
+ */
 @JSExportTopLevel("app120")
 object UI extends WSClientApp:
-
+  /**
+   * The unique identifier for this application.
+   *
+   * @return The application ID as a string.
+   */
   def appId: String = "app120"
 
+  /**
+   * The unique identifier for the HTML container where the app will render.
+   *
+   * @return The container ID as a string.
+   */
   def uiId: String = "html"
 
+   /**
+   * Initializes a new instance of the Draughts game client application.
+   *
+   * @param userId The ID of the user.
+   * @param sendMessage Function to send messages to the server.
+   * @param target The target rendering element.
+   * @return An instance of the game client application.
+   */
   def init(userId: UserId, sendMessage: ujson.Value => Unit, target: Target): ClientAppInstance =
     Instance(userId, sendMessage, target)
-
+/**
+ * Represents a client-side instance of the Draughts game.
+ *
+ * @param userId The ID of the user.
+ * @param sendMessage Function to send messages to the server.
+ * @param target The target rendering element.
+ */
 class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
   extends StateMachineClientAppInstance[Event, View](userId, sendMessage, target):
 
     override val wire: AppWire[Event, View] = Wire
     private var selectedPiecePosition: Option[Position] = None
 
+    /**
+     * Renders the entire application interface, including the board and game status.
+     *
+     * @param userId The ID of the user.
+     * @param view The current view of the game.
+     * @return The rendered HTML fragment.
+     */
     override def render(userId: UserId, view: View): Frag =
         frag(
             h2(b("Draughts: ")),
@@ -32,6 +66,13 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
             view.winner.map(status => renderGameOverDialog(status == userId)).getOrElse(frag())
         )
 
+    /**
+     * Renders the main view of the game, including the board and player information.
+     *
+     * @param userId The ID of the user.
+     * @param view The current view of the game.
+     * @return The rendered HTML fragment for the game view.
+     */
     def renderView(userId: UserId, view: View): Frag =
         frag(
             div(cls := "game-container")(
@@ -71,6 +112,13 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
             )
         )
 
+    /**
+     * Renders the captured pieces for each player.
+     *
+     * @param capturedPieces A map of player IDs to the number of pieces they have captured.
+     * @param players The list of players in the game.
+     * @return The rendered HTML fragment showing captured pieces.
+     */
     def renderEatenPieces(capturedPieces: Map[UserId, Int], players: Seq[UserId]): Frag =
         val difference = capturedPieces(players.last) - capturedPieces(players.head)
 
@@ -95,7 +143,15 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                 )
             )
         }
-
+    /**
+     * Renders the game board and its pieces.
+     *
+     * @param board The current state of the game board.
+     * @param possibleMoves The list of possible moves for the selected piece.
+     * @param players The list of players in the game.
+     * @param currPlayer The ID of the current player.
+     * @return The rendered HTML fragment for the board.
+     */
     def renderBoard(board: Vector[Vector[Option[Piece]]], possibleMoves: Vector[Position], players: Seq[UserId], currPlayer: UserId): Frag = 
         if(userId == players(1))
             frag(
@@ -182,17 +238,36 @@ class Instance(userId: UserId, sendMessage: ujson.Value => Unit, target: Target)
                 )
             )
 
+    /**
+     * Renders a piece as a string representation.
+     *
+     * @param piece The piece to render.
+     * @param players The list of players in the game.
+     * @return A string representing the piece.
+     */
     def renderPiece(piece: Piece, players: Seq[UserId]): String = 
         if piece.pieceType == PieceType.Man then
             if piece.owner == players.head then "⚪" else "⚫"
         else
             if piece.owner == players.head then "♕" else "♛"
     
+    /**
+     * Formats the timer for display in minutes and seconds.
+     *
+     * @param timeInMillis The remaining time in milliseconds.
+     * @return The formatted time as an HTML fragment.
+     */        
     def formatTimer(timeInMillis: Long): Frag =
         val seconds = (timeInMillis / 1000) % 60
         val minutes = (timeInMillis / 1000) / 60
         frag(f"$minutes%02d:$seconds%02d")
     
+    /**
+     * Renders the game-over dialog with options for the user.
+     *
+     * @param status Indicates if the current user won the game.
+     * @return The rendered HTML fragment for the game-over dialog.
+     */
     def renderGameOverDialog(status: Boolean): Frag = 
     div(cls := "game-over-dialog")(
         div(cls := "game-over-content")(
