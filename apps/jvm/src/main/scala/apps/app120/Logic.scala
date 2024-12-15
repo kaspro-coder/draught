@@ -8,8 +8,8 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
 
   override val appInfo: AppInfo = AppInfo(
     id = "app120",
-    name = "Checkers Game",
-    description = "A classic checkers game with promotion to kings.",
+    name = "Draught Game",
+    description = "A classic draught game with promotion to kings.",
     year = 2024
   )
 
