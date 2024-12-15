@@ -83,7 +83,7 @@ class Logic extends ClockDrivenStateMachine[Event, State, View]:
       case Right(Event.RestartGame) =>
         Seq(Action.Render(init(state.players)))
       case Right(Event.Surrender) =>
-        val otherPlayer = state.players.find(_ != state.currentPlayer).getOrElse(throw new IllegalStateException("No other player found"))
+        val otherPlayer = state.players.find(_ != userId).getOrElse(throw new IllegalStateException("No other player found"))
         Seq(Action.Render(state.copy(phase = GamePhase.Finished(otherPlayer))))
       case _ => Seq()
   }
